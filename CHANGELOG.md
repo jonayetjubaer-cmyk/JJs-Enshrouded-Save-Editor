@@ -1,5 +1,10 @@
 # JJ edition changelog
 
+## 0.2.3 — 5 December 2026
+
+- Add a gem socket to an existing weapon that has none, then use the gem and gem-level controls. Socket insertion supports Undo.
+- Include all 73 bundled dye palettes in the item catalog, with translated dye-category labels, icons, individual quantities and bulk addition.
+
 ## 0.2.2 — 7 November 2026
 
 - Check multiple catalog items, set quantities individually, and add them together as one undoable change. Selection survives searches and pages, and the catalog stays open after adding.

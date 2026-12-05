@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseCharacter, buildCharacter, unknownItemsUnchanged } from '../shared/character.mjs';
+import { addGemSocket, writeSocket } from '../src/editor-model.mjs';
 
 const items=JSON.parse(fs.readFileSync(new URL('../data/items.json',import.meta.url),'utf8'));
 const skills=JSON.parse(fs.readFileSync(new URL('../data/skills.json',import.meta.url),'utf8'));
@@ -24,6 +25,42 @@ for(let count=0;count<=3;count++)test(`compact save with ${count} equipped piece
   assert.equal(character.main.length,2);
   assert.equal(character._raw.between.length,4);
   assert.deepEqual(buildCharacter(character),original);
+});
+
+test('adding and filling a weapon socket preserves adjacent inventory and opaque character bytes', () => {
+  const fixture = compact(3);
+  fixture.main[0] = { ...fixture.main[0], durability: 73, maxDurability: 150, maxUpgrades: 5, upgrades: 2, appearance: 'aabbccdd' };
+  const original = buildCharacter(fixture), character = read(original);
+  const empty = addGemSocket(character.main[0], items);
+  for (const socket of [empty.socket, writeSocket(3663511234, 55)]) {
+    const expectedWeapon = { ...empty, socket, flags: character.main[0].flags | 0x20 };
+    const bytes = buildCharacter({ ...character, main: [expectedWeapon, character.main[1]] });
+    const after = read(bytes);
+    assert.equal(bytes.length, original.length + 5);
+    assert.deepEqual(after.main[0], expectedWeapon);
+    assert.deepEqual(after.main[1], character.main[1]);
+    assert.deepEqual(after._raw, character._raw);
+    assert.deepEqual(after.equipment, character.equipment);
+    assert.deepEqual(after.skills, character.skills);
+    assert.deepEqual(buildCharacter(after), bytes);
+  }
+  assert.deepEqual(buildCharacter(character), original);
+});
+
+test('dye stacks round-trip in the main inventory and backpack without extra weapon fields', () => {
+  const fixture = compact(3);
+  const palettes = Object.keys(items).filter(id => items[id].category === 'ColorPalette').map(Number);
+  const dyes = palettes.map((itemId, slot) => ({ slot, itemId, count: items[itemId].maxStack, flags: 0 }));
+  fixture.main = dyes.slice(0, 40);
+  fixture.extra = dyes.slice(40).map((entry, slot) => ({ ...entry, slot }));
+  fixture._raw.between[2] = 5;
+  const bytes = buildCharacter(fixture), character = read(bytes);
+  assert.deepEqual(character.main, fixture.main);
+  assert.deepEqual(character.extra, fixture.extra);
+  assert.deepEqual(character._raw.head, fixture._raw.head);
+  assert.deepEqual(character._raw.mid, fixture._raw.mid);
+  assert.deepEqual(character._raw.tail, fixture._raw.tail);
+  assert.deepEqual(buildCharacter(character), bytes);
 });
 
 test('removing the last compact equipment piece preserves the inventory header and contents',()=>{

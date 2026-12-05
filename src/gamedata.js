@@ -92,7 +92,7 @@ export const CATEGORY_PT = {
   Collectibles: 'Coleção', Vanity: 'Visual', Gems: 'Gema',
 };
 
-const HIDDEN = new Set(['Customization', 'ColorPalette']); // aparência, não vai para o inventário
+const HIDDEN = new Set(['Customization']); // Character customization entries are not inventory items.
 const itemList = Object.entries(items).filter(([, it]) => !HIDDEN.has(it.category)).map(([id, it]) => ({
   id: Number(id), ...it,
   search: `${it.pt || ''} ${it.en || ''} ${it.debug}`.toLowerCase(),

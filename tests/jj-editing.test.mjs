@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { buildCharacter, parseCharacter } from '../shared/character.mjs';
-import { addCatalogItems, catalogFreeSlots, duplicateItem, moveItem, removeEquipment, setUpgrades, readSocket, writeSocket, equipmentBits, compareRows } from '../src/editor-model.mjs';
+import { addCatalogItems, catalogFreeSlots, duplicateItem, moveItem, removeEquipment, setUpgrades, addGemSocket, readSocket, writeSocket, equipmentBits, compareRows } from '../src/editor-model.mjs';
 
 const sample = () => ({ name: 'Fixture', level: 35, equipMask: (1 << 5) | (1 << 15),
   equipment: [{ slot: 0, itemId: 10, count: 1 }, { slot: 1, itemId: 20, count: 1 }],
@@ -81,6 +81,19 @@ test('editing a real gem socket preserves the little-endian ID and clamps its by
   assert.equal(writeSocket(3663511234, 55), 'c2be5cda37');
   assert.equal(writeSocket(3663511234, 999), 'c2be5cdaff');
   assert.equal(writeSocket(0, 55), '0000000000');
+});
+
+test('adding a gem socket preserves weapon properties and existing gem data', () => {
+  const weapon = { slot: 7, itemId: 42, count: 1, level: 35, durability: 80, maxDurability: 150,
+    appearance: 'deadbeef', upgrades: 2, maxUpgrades: 5 };
+  const snapshot = structuredClone(weapon), catalog = { 42: { category: 'Weapons' }, 43: { category: 'Tools' } };
+  const added = addGemSocket(weapon, catalog);
+  assert.deepEqual(added, { ...weapon, socket: '0000000000' });
+  assert.deepEqual(weapon, snapshot);
+  const socketed = { ...weapon, socket: writeSocket(3663511234, 55) };
+  assert.equal(addGemSocket(socketed, catalog), socketed);
+  assert.throws(() => addGemSocket({ ...weapon, itemId: 43 }, catalog), /only be added to weapons/);
+  assert.throws(() => addGemSocket({ ...weapon, itemId: 99 }, catalog), /only be added to weapons/);
 });
 test('table sorting compares counts numerically and names naturally in both directions', () => {
   const rows = [{ name: 'Item 10', count: 10 }, { name: 'Item 2', count: 2 }];

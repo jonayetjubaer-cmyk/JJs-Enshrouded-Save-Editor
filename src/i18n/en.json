@@ -273,5 +273,9 @@
   "{v0} tipo de item adicionado às alterações pendentes.": "Added {v0} item type to pending changes.",
   "{v0} tipos de item adicionados às alterações pendentes.": "Added {v0} item types to pending changes.",
   "Lista de habilidades": "Skill list",
-  "Árvore de habilidades": "Skill tree"
+  "Árvore de habilidades": "Skill tree",
+  "ColorPalette": "Dyes",
+  "Adicionar engaste de joia": "Add gem socket",
+  "Engastes de joias só podem ser adicionados a armas.": "Gem sockets can only be added to weapons.",
+  "Tinturas": "Dyes"
 }
