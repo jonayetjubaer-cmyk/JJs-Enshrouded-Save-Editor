@@ -6,7 +6,7 @@ import capacities from '../data/backpack-capacities.json';
 import knowledgeMap from '../data/conhecimento.json';
 import { inventoryLayout, entryAt, replaceSlots } from '../shared/inventory.mjs';
 import { estadoTexto } from '../shared/knowledge.mjs';
-import { addCatalogItems, catalogFreeSlots, duplicateItem, moveItem, removeEquipment, setUpgrades, readSocket, writeSocket, equipmentBits, compareRows } from './editor-model.mjs';
+import { addCatalogItems, catalogFreeSlots, duplicateItem, moveItem, removeEquipment, setUpgrades, addGemSocket, readSocket, writeSocket, equipmentBits, compareRows } from './editor-model.mjs';
 import { checkTree, knownTotal, pointsUsed, totalKey } from './treecheck.js';
 import { itemIcon } from './ui.js';
 import { api, IS_PREVIEW } from './platform.js';
@@ -124,6 +124,7 @@ function ItemDetails({ entry, onChange, onRemove, onDuplicate, notice }) {
       {entry.upgrades !== undefined && <NumberField label={t("Upgrades")} value={entry.upgrades} max={entry.maxUpgrades} onChange={(v) => onChange(setUpgrades(entry, v))} />}
       {entry.durability !== undefined && <NumberField label={t("Durability")} value={entry.durability} max={entry.maxDurability} onChange={(v) => set('durability', v)} />}
       {entry.liquid !== undefined && <NumberField label={t("Liquid")} value={entry.liquid} max={entry.maxLiquid} onChange={(v) => set('liquid', v)} />}
+      {!socket && item.category === 'Weapons' && <Button className="jj-full" icon="plus" onClick={() => onChange(addGemSocket(entry, items))}>{t('Add gem socket')}</Button>}
       {socket && <><label className="jj-field jj-full"><span>{t("Socketed gem")}</span><select value={socket.itemId} onChange={(e) => set('socket', writeSocket(Number(e.target.value), socket.level || 1))}><option value={0}>{t("No gem")}</option>{socket.itemId > 0 && !items[socket.itemId] && <option value={socket.itemId}>{t("Unknown gem #{v0}", {v0: (socket.itemId)})}</option>}{gems.map((id) => <option key={id} value={id}>{itemName(id)}</option>)}</select></label>
         {socket.itemId > 0 && <NumberField label={t("Gem level")} min={1} max={255} value={socket.level} onChange={(v) => set('socket', writeSocket(socket.itemId, v))} />}</>}
     </div>
@@ -150,11 +151,11 @@ export function CatalogDialog({ model, layout, onAdd, onClose, report }) {
   const [sort, onSort] = useSort();
   const locale = idiomaAtual();
   const catalog = useMemo(() => Object.entries(items)
-    .filter(([, item]) => !['Customization', 'ColorPalette'].includes(item.category) && (item.en || item.pt))
+    .filter(([, item]) => item.category !== 'Customization' && (item.en || item.pt))
     .map(([key, item]) => {
       const id = Number(key), name = itemName(id);
       return { key, id, name, category: item.category, rarity: item.rarity, maxStack: item.maxStack || 1, entry: { itemId: id },
-        search: `${key} ${name} ${item.en} ${item.pt} ${item.debug}`.toLowerCase() };
+        search: `${key} ${name} ${item.en} ${item.pt} ${item.debug} ${t(item.category)}`.toLowerCase() };
     }), [locale]);
   const checked = selectedOnly ? selection : null;
   const rows = useMemo(() => catalog.filter(r => checked ? checked.has(r.id) :

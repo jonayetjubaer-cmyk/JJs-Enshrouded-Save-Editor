@@ -427,5 +427,8 @@
   "Added {v0} item type to pending changes.": "{v0} tipo di oggetto aggiunto alle modifiche in sospeso.",
   "Added {v0} item types to pending changes.": "{v0} tipi di oggetto aggiunti alle modifiche in sospeso.",
   "Skill list": "Elenco abilità",
-  "Skill tree": "Albero delle abilità"
+  "Skill tree": "Albero delle abilità",
+  "Add gem socket": "Aggiungi incavo per gemma",
+  "Gem sockets can only be added to weapons.": "Gli incavi per gemme possono essere aggiunti solo alle armi.",
+  "Dyes": "Tinture"
 }

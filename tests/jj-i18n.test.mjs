@@ -107,6 +107,19 @@ async function gameModule(code) {
     .replace(/^import \{[^}]+\} from '\.\/i18n\.js';$/m, `const campoDeNome = () => '${code}'; const localeAtual = () => '${code}';`);
   return import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 }
+
+test('all bundled dyes are searchable and create plain stacks with the catalog limit', async () => {
+  const game = await gameModule('en'), itemData = json('data/items.json');
+  const dyes = Object.entries(itemData).filter(([, item]) => item.category === 'ColorPalette');
+  assert.ok(dyes.length > 0);
+  for (const [id, item] of dyes) {
+    assert.ok(game.searchItems(item.en, 5000).some(result => result.id === Number(id)), item.en);
+    assert.deepEqual(game.newEntry(Number(id), 4, item.maxStack + 1, undefined, 35),
+      { itemId: Number(id), slot: 4, count: item.maxStack });
+  }
+  const customization = Object.values(itemData).find(item => item.category === 'Customization');
+  assert.ok(!game.searchItems(customization.debug, 5000).some(result => result.category === 'Customization'));
+});
 test('actual item, skill, description and recipe lookups use the selected game language', async () => {
   const itemData = json('data/items.json'), skillData = json('data/skills.json').nodes, knowledge = json('data/conhecimento.json');
   for (const code of ['it', 'fr', 'de']) {

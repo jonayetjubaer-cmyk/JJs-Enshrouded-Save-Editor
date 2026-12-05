@@ -1,4 +1,4 @@
-JJ's Enshrouded Save editor 0.2.2
+JJ's Enshrouded Save editor 0.2.3
 Author and publisher: Jonaex LTD
 Nexus: https://www.nexusmods.com/enshrouded/mods/249
 Jonaex LTD Discord: https://discord.gg/w5qGfqm7UY
@@ -26,6 +26,11 @@ check several items, set their quantities, and add them in one Undo step.
 Hover over icons for a larger preview or select a row to inspect stats.
 In Skills, switch to Skill tree to pan, zoom and select nodes to edit ranks.
 The skill-point budget validates edits; it does not grant points in the game.
+
+Select a weapon and press Add gem socket to create its socket, then choose
+a gem and gem level. Scroll the properties panel if necessary.
+To add dyes, use Inventory > Add item… and choose Dyes. Check the palettes,
+set each quantity (up to 50), then press Add selected.
 
 This is a preview release. Automated tests and sample-data UI checks passed;
 loading an edited real character in the game has not yet been validated.

@@ -427,5 +427,8 @@
   "Added {v0} item type to pending changes.": "{v0} Gegenstandstyp zu den ausstehenden Änderungen hinzugefügt.",
   "Added {v0} item types to pending changes.": "{v0} Gegenstandstypen zu den ausstehenden Änderungen hinzugefügt.",
   "Skill list": "Fertigkeitenliste",
-  "Skill tree": "Fertigkeitenbaum"
+  "Skill tree": "Fertigkeitenbaum",
+  "Add gem socket": "Edelsteinfassung hinzufügen",
+  "Gem sockets can only be added to weapons.": "Edelsteinfassungen können nur Waffen hinzugefügt werden.",
+  "Dyes": "Farbstoffe"
 }

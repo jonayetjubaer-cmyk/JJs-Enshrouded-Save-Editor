@@ -55,6 +55,14 @@ export function readSocket(hex = '0000000000') {
   return { itemId: (bytes[0] | bytes[1] << 8 | bytes[2] << 16 | bytes[3] << 24) >>> 0, level: bytes[4] };
 }
 
+export function addGemSocket(entry, catalog) {
+  if (catalog[entry.itemId]?.category !== 'Weapons') {
+    throw new Error(t('Gem sockets can only be added to weapons.'));
+  }
+  if (entry.socket !== undefined) return entry;
+  return { ...entry, socket: '0000000000' };
+}
+
 export function writeSocket(itemId, level) {
   if (!itemId) return '0000000000';
   return [itemId & 255, itemId >>> 8 & 255, itemId >>> 16 & 255, itemId >>> 24 & 255, Math.max(1, Math.min(255, level))]
