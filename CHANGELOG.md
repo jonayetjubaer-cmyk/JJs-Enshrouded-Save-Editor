@@ -1,5 +1,10 @@
 # JJ edition changelog
 
+## 0.2.4 — 15 December 2026
+
+- Fix an inventory that could appear empty or open read-only when a December character save contained an unfamiliar item. Keep those items locked and preserve their data when saving other changes.
+- Add the Ambergris Bow with its icon, five upgrades and official names in all five languages. Searching for “Grey Amber Bow” or “Gray Amber Bow” also finds it.
+
 ## 0.2.3 — 5 December 2026
 
 - Add a gem socket to an existing weapon that has none, then use the gem and gem-level controls. Socket insertion supports Undo.

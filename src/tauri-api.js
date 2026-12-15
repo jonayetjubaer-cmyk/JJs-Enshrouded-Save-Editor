@@ -27,6 +27,8 @@ const isSkill = (id) => Object.prototype.hasOwnProperty.call(skills.nodes, id);
 const ESPACOS = new Set(['Armour_Head', 'Armour_UpperBody', 'Armour_Arms', 'Armour_LowerBody', 'Armour_Feet',
   'Armour_Ring', 'Shield', 'HookShot', 'Glider', 'Backpack']);
 const ehEquipavel = (id) => ESPACOS.has(items[id]?.slot);
+const readCharacter = (payload, header) =>
+  parseCharacter(payload, isItem, isSkill, ehEquipavel, header.readUInt32LE(10));
 const sessions = new Map();
 
 const readFile = async (path) => new Uint8Array(await invoke('read_file', { path }));
@@ -38,7 +40,7 @@ async function load(path) {
   const save = await sv2c.parse(await readFile(path), decompress, ['character_data', 'player_character', 'player_knowledge']);
   const pc = save.blocks.find((b) => b.name === 'player_character');
   let character = null, error = null;
-  try { character = parseCharacter(pc.payload, isItem, isSkill, ehEquipavel); } catch (e) { error = e.message; }
+  try { character = readCharacter(pc.payload, pc.head); } catch (e) { error = e.message; }
   let knowledge = null;
   const pk = save.blocks.find((b) => b.name === 'player_knowledge');
   try { if (pk?.payload) knowledge = know.parseBlock(pk.payload); } catch (e) { knowledge = null; }
@@ -100,7 +102,7 @@ async function loadServidor(steamid) {
     throw new Error(t('a cópia do servidor não é um bloco de personagem'));
   }
   let character = null, error = null;
-  try { character = parseCharacter(A.subarray(CAB), isItem, isSkill, ehEquipavel); } catch (e) { error = e.message; }
+  try { character = readCharacter(A.subarray(CAB), A); } catch (e) { error = e.message; }
   let knowledge = null;
   try { knowledge = know.parseRaw(await lerDoServidor(steamid, 'K.bin')); } catch { knowledge = null; }
   let meta = {};
@@ -288,7 +290,7 @@ export default {
       try {
         const blob = Buffer.from(new Uint8Array(await invoke('servidor_recusado_ler', { steamid, nome: arquivo })));
         if (reg.tamA + reg.nK * 8 !== blob.length) throw new Error(t('os tamanhos do registro não fecham com o arquivo'));
-        const c = parseCharacter(blob.subarray(CAB, reg.tamA), isItem, isSkill, ehEquipavel);
+        const c = readCharacter(blob.subarray(CAB, reg.tamA), blob);
         const cliente = { ...c, knowledge: know.parseRaw(blob.subarray(reg.tamA)).entries };
         // A referência certa é a cópia do instante da recusa, que o guardião grava ao lado. Sem
         // ela (recusas anteriores a essa versão do guardião) sobra a cópia de agora, que já mudou:
@@ -300,7 +302,7 @@ export default {
             const bref = Buffer.from(new Uint8Array(await invoke('servidor_recusado_ler', {
               steamid, nome: `${carimbo.slice(0, 8)}_${carimbo.slice(8)}_referencia.bin`,
             })));
-            const cr = parseCharacter(bref.subarray(CAB, reg.guardadoTamA), isItem, isSkill, ehEquipavel);
+            const cr = readCharacter(bref.subarray(CAB, reg.guardadoTamA), bref);
             referencia = { ...cr, knowledge: know.parseRaw(bref.subarray(reg.guardadoTamA)).entries };
             referenciaAntiga = false;
           } catch { /* sem a referência, fica a cópia atual e o aviso */ }
@@ -345,7 +347,7 @@ export default {
     checkModel(model, s.character);
     const c = { ...s.character, level: model.level, xp: model.xp, skills: model.skills, equipment: model.equipment, main: model.main, extra: model.extra };
     const payload = buildCharacter(c);
-    parseCharacter(payload, isItem, isSkill, ehEquipavel); // confere que o bloco novo é lido de volta
+    parseCharacter(payload, isItem, isSkill, ehEquipavel, c._dataVersion);
     const pk = mudouConhecimento(s, model) ? know.buildBlock({ ...s.knowledge, entries: model.knowledge }) : null;
     const blocks = s.save.blocks.map((b) => {
       if (b.name === 'player_character') return { ...b, payload, changed: true };
@@ -368,7 +370,7 @@ export default {
     checkModel(model, s.character);
     const c = { ...s.character, level: model.level, xp: model.xp, skills: model.skills, equipment: model.equipment, main: model.main, extra: model.extra };
     const payload = buildCharacter(c);
-    parseCharacter(payload, isItem, isSkill, ehEquipavel); // confere que o bloco novo é lido de volta
+    parseCharacter(payload, isItem, isSkill, ehEquipavel, c._dataVersion);
     const A = new Uint8Array(s.cabecalho.length + payload.length);
     A.set(s.cabecalho, 0);
     A.set(payload, s.cabecalho.length);

@@ -19,9 +19,18 @@ parseCharacter(payload, (id) => !!items[id], () => false, (id) => equipped.has(i
 const name = Buffer.from('JJ Test Fixture — Not a game save', 'utf8');
 const cd = Buffer.alloc(9 + name.length); cd.writeUInt32LE(name.length, 5); name.copy(cd, 9);
 const header = Buffer.alloc(0x30); header.write('SV2C'); header.writeUInt16LE(2, 4);
-const section = (name, payload, version) => { const head = Buffer.alloc(14); head.write('S2BH'); head.writeUInt32LE(version, 4); head[9] = 1; return { name, payload, head, compressed: true, changed: true }; };
+const section = (name, payload, version, type = 0) => {
+  const head = Buffer.alloc(14);
+  head.write('S2BH'); head.writeUInt32LE(2, 4); head[8] = type; head[9] = 1; head.writeUInt32LE(version, 10);
+  return { name, payload, head, compressed: true, changed: true };
+};
 await container.init();
-const bytes = await container.build({ header, blocks: [section('character_data', cd, 3), section('player_character', payload, 5), section('player_knowledge', buildBlock({ containerState: 1, entries: [] }), 100), section('jj_test_preserved', Buffer.from('Keep this section byte-for-byte unchanged.'), 1)] }, async (b) => zstdCompressSync(b));
+const bytes = await container.build({ header, blocks: [
+  section('character_data', cd, 3, 10),
+  section('player_character', payload, 5, 9),
+  section('player_knowledge', buildBlock({ containerState: 1, entries: [] }), 100, 15),
+  section('jj_test_preserved', Buffer.from('Keep this section byte-for-byte unchanged.'), 1),
+] }, async (b) => zstdCompressSync(b));
 await container.parse(bytes, async (b) => zstdDecompressSync(b));
 const output = new URL('../.local/', import.meta.url); await fs.mkdir(output, { recursive: true });
 await fs.writeFile(new URL('character-test.ksd', output), bytes);

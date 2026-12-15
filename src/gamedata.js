@@ -93,9 +93,15 @@ export const CATEGORY_PT = {
 };
 
 const HIDDEN = new Set(['Customization']); // Character customization entries are not inventory items.
+export function itemSearchText(id) {
+  const item = items[id];
+  if (!item) return `#${id}`;
+  return [id, item.en, item.pt, item.it, item.fr, item.de, item.debug, ...(item.aliases || [])].join(' ').toLowerCase();
+}
+
 const itemList = Object.entries(items).filter(([, it]) => !HIDDEN.has(it.category)).map(([id, it]) => ({
   id: Number(id), ...it,
-  search: `${it.pt || ''} ${it.en || ''} ${it.debug}`.toLowerCase(),
+  search: itemSearchText(id),
 }));
 
 export function searchItems(q, limit = 60) {

@@ -1,4 +1,4 @@
-JJ's Enshrouded Save editor 0.2.3
+JJ's Enshrouded Save editor 0.2.4
 Author and publisher: Jonaex LTD
 Nexus: https://www.nexusmods.com/enshrouded/mods/249
 Jonaex LTD Discord: https://discord.gg/w5qGfqm7UY
@@ -32,8 +32,14 @@ a gem and gem level. Scroll the properties panel if necessary.
 To add dyes, use Inventory > Add item… and choose Dyes. Check the palettes,
 set each quantity (up to 50), then press Add selected.
 
-This is a preview release. Automated tests and sample-data UI checks passed;
-loading an edited real character in the game has not yet been validated.
+Search the catalog for Ambergris Bow, Grey Amber Bow or Gray Amber Bow.
+They all find the same bow. The original Amber Bow is a separate item.
+
+This preview fixes an inventory issue in December saves. Unfamiliar items
+stay locked so you can edit other fields without changing those items.
+If a version warning appears, please report the full message and editor
+version at https://github.com/jonayetjubaer-cmyk/JJs-Enshrouded-Save-Editor/issues
+Loading an edited character in the game still needs verification.
 Optional SFTP server password storage remains unencrypted.
 
 The original editor and save-format implementation are by Nicolas Ferreira.

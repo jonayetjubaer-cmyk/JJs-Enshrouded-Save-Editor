@@ -13,8 +13,8 @@ const equipmentSlots = new Set(['Armour_Head', 'Armour_UpperBody', 'Armour_Arms'
 await container.init();
 const original = await fs.readFile(path);
 const save = await container.parse(original, async (b) => zstdDecompressSync(b), ['character_data', 'player_character', 'player_knowledge']);
-const payload = save.blocks.find((b) => b.name === 'player_character').payload;
-const character = parseCharacter(payload, (id) => !!items[id], (id) => !!skills.nodes[id], (id) => equipmentSlots.has(items[id]?.slot));
+const { payload, head } = save.blocks.find((b) => b.name === 'player_character');
+const character = parseCharacter(payload, (id) => !!items[id], (id) => !!skills.nodes[id], (id) => equipmentSlots.has(items[id]?.slot), head.readUInt32LE(10));
 assert.deepEqual(buildCharacter(character), payload, 'Character block did not rebuild identically.');
 const knowledge = save.blocks.find((b) => b.name === 'player_knowledge');
 if (knowledge) assert.deepEqual(buildBlock(parseBlock(knowledge.payload)), knowledge.payload, 'Knowledge block did not rebuild identically.');
@@ -35,7 +35,10 @@ if (levelArg) {
   const rebuilt = await container.parse(output, async (b) => zstdDecompressSync(b));
   for (const block of rebuilt.blocks) {
     const before = save.blocks.find((b) => b.name === block.name);
-    if (block.name === 'player_character') assert.deepEqual(block.payload, expected);
+    if (block.name === 'player_character') {
+      assert.deepEqual(block.head, head, 'Character block header or data version changed.');
+      assert.deepEqual(block.payload, expected);
+    }
     else assert.deepEqual(block.raw, before.raw, `Unrelated block changed: ${block.name}`);
   }
   const changedOffsets = [...payload.keys()].filter((i) => payload[i] !== edited[i]);
