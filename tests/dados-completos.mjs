@@ -57,7 +57,7 @@ conferir(skills.links.length > 0, `${skills.links.length} ligações entre nós`
 
 // ----------------------------------------------------------------- itens
 const ids = Object.keys(items);
-conferir(ids.length === 4262, `${ids.length} itens`);
+conferir(ids.length === 4263, `${ids.length} itens`);
 for (const campo of ['debug', 'pt', 'en', 'category', 'rarity', 'maxStack', 'minLevel', 'maxLevel']) {
   const faltam = ids.filter((i) => items[i][campo] === undefined);
   conferir(faltam.length === 0, `todo item tem "${campo}" (${faltam.length} sem)`);

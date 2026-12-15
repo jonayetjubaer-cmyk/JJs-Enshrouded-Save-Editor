@@ -1,6 +1,13 @@
 # JJ edition validation
 
-Tested on Windows on 27 October 2026.
+## 0.2.4 — 15 December 2026
+
+- Tested eight files from two characters with `character_data` v4 and `player_character` v6. The [new-character fixture](https://github.com/tremtyachiysr-boop/enshrouded-game-editor/blob/main/test/fixtures/new-character-no-bag.ksd) and [save with backups](https://github.com/tremtyachiysr-boop/enshrouded-game-editor/issues/1#issuecomment-7441624773) were available on December 5. These files predate the reported December 8 cutoff.
+- Substituting an unfamiliar inventory ID reproduced an empty or unreadable inventory on seven of the eight files in 0.2.3. All eight retained their inventories after the fix.
+- The desktop JavaScript API passed 24 in-memory writes with native file operations simulated. XP edits, locked unknown items and the Ambergris Bow survived reopening. The editor blocked all eight attempts to delete an unknown item. All unrelated blocks and original files remained byte-identical.
+- The reported version 3 warning has not been reproduced. Loading an edited character in Enshrouded remains unverified.
+
+Earlier tests started on Windows on 27 October 2026.
 
 ## Unreleased issue #2 investigation — 31 October 2026
 

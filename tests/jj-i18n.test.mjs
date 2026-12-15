@@ -108,6 +108,21 @@ async function gameModule(code) {
   return import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 }
 
+test('Ambergris Bow has one inventory ID across translated names and grey/gray aliases', async () => {
+  const game = await gameModule('en');
+  for (const query of ['Ambergris Bow', 'grey amber bow', 'GRAY AMBER BOW', 'Arco de Âmbar-cinzento',
+    "Arco dell'ambra grigia", "Arc d'ambre gris", 'Ambrabogen', 'Weapon_TX_2H_Bow_Fishing', '1434284689']) {
+    assert.deepEqual(game.searchItems(query).map(item => item.id), [1434284689], query);
+  }
+  assert.equal(game.itemName(2490862466), 'Amber Bow');
+  const entry = game.newEntry(1434284689, 4, 99, undefined, 60);
+  assert.equal(entry.count, 1);
+  assert.equal(entry.level, 55);
+  assert.equal(entry.maxUpgrades, 5);
+  assert.equal(entry.socket, '0000000000');
+  assert.ok(fs.existsSync(new URL('../build-assets/game/icons/Weapon_TX_2H_Bow_Fishing_icon.webp', import.meta.url)));
+});
+
 test('all bundled dyes are searchable and create plain stacks with the catalog limit', async () => {
   const game = await gameModule('en'), itemData = json('data/items.json');
   const dyes = Object.entries(itemData).filter(([, item]) => item.category === 'ColorPalette');

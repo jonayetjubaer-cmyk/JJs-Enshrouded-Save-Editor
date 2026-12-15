@@ -72,23 +72,51 @@ function writeEntry(e) {
   return Buffer.concat(parts);
 }
 
-function parseCharacter(p, isItem, isSkill, ehEquipavel = null) {
+// The status records have a fixed 22-byte part followed by fields selected by
+// a u16 mask. In v6 the low bit adds one byte. Keep their contents opaque.
+function equipmentStartV6(p, offset) {
+  if (offset + 4 > p.length) return null;
+  const count = p.readUInt32LE(offset);
+  let q = offset + 4;
+  for (let i = 0; i < count; i++) {
+    if (q + 22 > p.length) return null;
+    const flags = p.readUInt16LE(q + 20);
+    if (flags & ~0x1f) return null;
+    q += 22 + (flags & 1) + (flags & 2 ? 4 : 0) + (flags & 4 ? 4 : 0)
+      + (flags & 8 ? 1 : 0) + (flags & 16 ? 8 : 0);
+  }
+  return q + 4 <= p.length ? q + 4 : null;
+}
+
+function hasInventoryTail(p, length) {
+  return p.length >= length && p.readUInt32LE(p.length - length) === 0x00030002;
+}
+
+function parseCharacter(p, isItem, isSkill, ehEquipavel = null, dataVersion = null) {
+  if (p.length < 0x46) throw new Error('Equipamento/inventário não encontrado no save');
   const level = p.readUInt32LE(0x3a), xp = p.readUInt32LE(0x3e), nSkills = p.readUInt32LE(0x42);
   const skills = [];
   let o = 0x46;
+  if (o + nSkills * 5 > p.length) throw new Error('Lista de habilidades não reconhecida');
   for (let i = 0; i < nSkills; i++, o += 5) skills.push({ id: p.readUInt32LE(o), level: p[o + 4] });
   if (skills.some((s) => !isSkill(s.id))) throw new Error('Lista de habilidades não reconhecida');
   const skillsEnd = o;
+  // This is the player_character version, independent of character_data (v4).
+  // Only raw blocks without an S2BH header need to infer it from the trailer.
+  const v6 = dataVersion === 6 || (dataVersion == null && !hasInventoryTail(p, 22) && hasInventoryTail(p, 30));
+  const inventoryEnd = v6 ? p.length - 30 : hasInventoryTail(p, 22) ? p.length - 22 : null;
+  const start = v6 ? equipmentStartV6(p, skillsEnd) : skillsEnd + 4;
+  if (start === null || (v6 && !hasInventoryTail(p, 30))) throw new Error('Equipamento/inventário não encontrado no save');
 
   // Trecho entre equipamento e inventário: termina em 05 <qtd> 04 <qtd extra>. O tamanho desse
   // trecho varia muito de save para save (medido: de 4 a mais de 64 bytes), então procuramos até
   // o fim do bloco e confiamos na conferência de que todas as pilhas depois do cabeçalho são lidas.
-  const findInventory = (from) => {
-    // Catalogue misses must not make an otherwise anchored inventory unreadable. Only
-    // accept unknown IDs at the two observed immediate header positions, with ordered,
-    // bounded slots and a majority of known entries. Equipment still requires known IDs.
-    // Unknown flag bits/truncated records are never accepted.
-    for (const prefix of [0, 2]) {
+  const findInventory = (from, mask) => {
+    // Each upper equipment bit adds a two-byte reference. A second 05 marker
+    // inside an item must never be mistaken for an empty inventory.
+    const refBytes = popcount(mask >>> 16) * 2;
+    const prefixes = v6 ? [refBytes] : refBytes === 4 && inventoryEnd !== null ? [4, 0, 2] : [0, 2];
+    for (const prefix of prefixes) {
       const h = from + prefix;
       if (p[h] !== 5 || p[h + 2] > 8 || h + 4 > p.length) continue;
       const mc = p[h + 1], ec = p[h + 3], groups = p[h + 2];
@@ -103,8 +131,11 @@ function parseCharacter(p, isItem, isSkill, ehEquipavel = null) {
           if (isItem(e.itemId)) known++; else unknown++;
         }
       }
-      if (ok && unknown > 0 && known > unknown) return { invStart: h + 4, mainCount: mc, extraCount: ec, unknown: true };
+      if (!ok || (unknown && known <= unknown)) continue;
+      if (inventoryEnd !== null && q !== inventoryEnd) continue;
+      if (v6 || unknown) return { invStart: h + 4, mainCount: mc, extraCount: ec, unknown: unknown > 0 };
     }
+    if (v6) return null;
     for (let s = from + 4; s < p.length; s++) {
       // 05 <qtd principal> <grupos do contêiner extra> <qtd extra>; sem mochila vestida os grupos são 0
       if (p[s - 4] !== 0x05 || p[s - 2] > 8) continue;
@@ -114,7 +145,7 @@ function parseCharacter(p, isItem, isSkill, ehEquipavel = null) {
         const e = readEntry(p, q, isItem);
         if (e) q = e._end; else ok = false;
       }
-      if (ok) return { invStart: s, mainCount: mc, extraCount: ec };
+      if (ok && (inventoryEnd === null || q === inventoryEnd)) return { invStart: s, mainCount: mc, extraCount: ec };
     }
     return null;
   };
@@ -123,9 +154,13 @@ function parseCharacter(p, isItem, isSkill, ehEquipavel = null) {
   // e seguida pelos espaços livres. A busca é por tentativa, então só aceitamos um candidato que
   // feche TODOS os confereres abaixo e que seja único: adivinhar aqui grava um save corrompido.
   const candidatos = [];
-  for (let s = skillsEnd + 4; s < p.length - 8; s++) {
+  // The v6 status records determine a single offset. Only older blocks need a scan.
+  const lastStart = v6 ? start : p.length - 9;
+  for (let s = start; s <= lastStart; s++) {
+    const mask = p.readUInt32LE(s - 4);
+    const equippedCount = popcount(mask & 0xffff);
     const list = []; let q = s;
-    while (true) {
+    while (!v6 || list.length < equippedCount) {
       const e = readEntry(p, q, isItem);
       if (!e || e.slot >= EQUIP_MAX || e.slot !== list.length) break;
       list.push(e); q = e._end;
@@ -133,22 +168,24 @@ function parseCharacter(p, isItem, isSkill, ehEquipavel = null) {
     // só peças vestíveis: a mochila também é uma lista densa começando no 0, e sem isso o
     // editor pode confundir as duas e gravar um save corrompido
     if (ehEquipavel && !list.every((e) => ehEquipavel(e.itemId))) continue;
-    const mask = p.readUInt32LE(s - 4);
-    if (list.length < DENSE_EQUIP_MIN) {
+    if (v6 && list.length !== equippedCount) continue;
+    if (!v6 && list.length < DENSE_EQUIP_MIN) {
       // Worn/vanity slots occupy the lower 16 bits. Require a clothing predicate and an
       // exact bit count for short lists: an item-like byte sequence alone is not enough.
-      if (!ehEquipavel || popcount(mask & 0xffff) !== list.length) continue;
+      if (!ehEquipavel || equippedCount !== list.length) continue;
       // An empty compact equipment list has the inventory header immediately after it.
       // Reject other empty layouts instead of treating arbitrary zero bytes as equipment.
       if (!list.length && (p[q] !== 0x05 || p[q + 2] > 8)) continue;
     }
-    const found = findInventory(q);
-    if (!found || (!list.length && found.invStart !== q + 4)) continue;
-    const free = found.invStart === q + 4 ? 0 : p.readUInt16LE(q);
+    const found = findInventory(q, mask);
+    if (!found || (!v6 && !list.length && found.invStart !== q + 4)) continue;
+    const prefixSize = found.invStart - q - 4;
+    const references = v6 || (inventoryEnd !== null && prefixSize === 4 && popcount(mask >>> 16) === 2);
+    const free = references || !prefixSize ? 0 : p.readUInt16LE(q);
     // a máscara precisa ter um bit aceso para cada peça (mais os das armas, fora desta lista)
     const bits = popcount(mask);
-    if (bits < list.length || bits > list.length + EQUIP_EXTRA_BITS) continue;
-    candidatos.push({ equipStart: s, equipment: list, inv: found, mask, free, equipEnd: q });
+    if (!v6 && (bits < list.length || bits > list.length + EQUIP_EXTRA_BITS)) continue;
+    candidatos.push({ equipStart: s, equipment: list, inv: found, mask, free, references, equipEnd: q });
   }
   if (!candidatos.length) throw new Error('Equipamento/inventário não encontrado no save');
   // Preserve existing dense-list selection. Short/empty lists must be unambiguous.
@@ -157,7 +194,7 @@ function parseCharacter(p, isItem, isSkill, ehEquipavel = null) {
   const anchors = dense.length ? dense : candidatos;
   if (anchors.some(c => c.inv.unknown) && anchors.length !== 1) throw new Error('Equipamento/inventário ambíguo no save');
   if (!dense.length && candidatos.length !== 1) throw new Error('Equipamento/inventário ambíguo no save');
-  const { equipStart, equipment, inv, mask, free, equipEnd } = dense[0] || candidatos[0];
+  const { equipStart, equipment, inv, mask, free, references, equipEnd } = dense[0] || candidatos[0];
   const { invStart, mainCount, extraCount } = inv;
   const main = [], extra = [];
   let q = invStart;
@@ -174,12 +211,14 @@ function parseCharacter(p, isItem, isSkill, ehEquipavel = null) {
     main: clean(main),
     extra: clean(extra),
     _equipCount: equipment.length,
+    _dataVersion: v6 ? 6 : dataVersion,
+    _slotReferences: references,
     _equipMask: mask,
     _equipFree: free,
     _raw: {
       head: Buffer.from(p.subarray(0, 0x3a)),
       mid: Buffer.from(p.subarray(skillsEnd, equipStart)), // os 4 últimos bytes são a máscara
-      between: Buffer.from(p.subarray(equipEnd, invStart)), // os 2 primeiros são os espaços livres
+      between: Buffer.from(p.subarray(equipEnd, invStart)),
       tail: Buffer.from(p.subarray(q)),
     },
   };
@@ -241,7 +280,8 @@ function buildCharacter(c) {
     mid.writeUInt32LE(mask, mid.length - 4);
     // Compact saves have only the four-byte inventory header here, with no free-slot
     // prefix. Writing a u16 into it would overwrite the inventory type and item count.
-    if (between.length > 4) between.writeUInt16LE(free, 0);
+    // Slot references in v6 and long v5 blocks must survive equipment removal.
+    if (!c._slotReferences && between.length > 4) between.writeUInt16LE(free, 0);
   }
   const equip = ficam.map((e, i) => writeEntry({ ...e, slot: i }));
 

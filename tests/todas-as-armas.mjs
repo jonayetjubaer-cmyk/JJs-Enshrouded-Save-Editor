@@ -92,7 +92,7 @@ for (const campo of ['pt', 'en']) {
 // --------------------------------------------------- o que se espera do conjunto
 const m = await carregar('pt');
 const armas = Object.keys(stats.itens).map(Number).filter((id) => stats.itens[id].d);
-conferir(armas.length === 675, `${armas.length} itens com dano`);
+conferir(armas.length === 676, `${armas.length} itens com dano`);
 
 // A distribuição de dano separa os itens em três famílias, e isso não é detalhe: é o que
 // explica o arco. Quem entrega o golpe soma 1; arco, cajado e varinha somam 0 porque o dano vem
@@ -102,7 +102,7 @@ const soma = (id) => Object.entries(stats.itens[id].d.dist || {})
 const comDist = armas.filter((id) => Math.abs(soma(id) - 1) < 0.01);
 conferir(comDist.length === 456, `${comDist.length} armas carregam o próprio dano (soma 1)`);
 const semDist = armas.filter((id) => soma(id) === 0);
-conferir(semDist.length === 129, `${semDist.length} não carregam dano próprio (arco, cajado, varinha)`);
+conferir(semDist.length === 130, `${semDist.length} não carregam dano próprio (arco, cajado, varinha)`);
 // Acima de 1 o item carrega mais de um tipo de dano a valor cheio: quase toda munição, e dez
 // armas especiais — tocha, punhos, granada e as três iniciais, que batem de corte e de impacto.
 const municao = armas.filter((id) => soma(id) > 1.01);
@@ -121,7 +121,7 @@ const arcosSemDist = arcos.filter((id) => {
   const s = Object.values(stats.itens[id].d.dist || {}).filter((v) => v > 0 && v <= 1).reduce((a, v) => a + v, 0);
   return s === 0;
 });
-conferir(arcos.length > 0 && arcosSemDist.length === arcos.length,
+conferir(arcos.includes(1434284689) && arcosSemDist.length === arcos.length,
   `os ${arcos.length} arcos não têm dano próprio (vem da flecha), e isso continua verdade`);
 
 console.log(`todas as armas: ${ok} certos, ${ruim} errados`);

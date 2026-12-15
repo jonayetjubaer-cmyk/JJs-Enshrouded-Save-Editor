@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { zstdCompressSync, zstdDecompressSync } from 'node:zlib';
+import * as sv2c from '../shared/sv2c-web.mjs';
 import { parseCharacter, buildCharacter, unknownItemsUnchanged } from '../shared/character.mjs';
 import { addGemSocket, writeSocket } from '../src/editor-model.mjs';
 
 const items=JSON.parse(fs.readFileSync(new URL('../data/items.json',import.meta.url),'utf8'));
 const skills=JSON.parse(fs.readFileSync(new URL('../data/skills.json',import.meta.url),'utf8'));
 const wearable=new Set(['Armour_Head','Armour_UpperBody','Armour_Arms','Armour_LowerBody','Armour_Feet','Armour_Ring','Shield','HookShot','Glider','Backpack']);
-const read=bytes=>parseCharacter(bytes,id=>!!items[id],id=>!!skills.nodes[id],id=>wearable.has(items[id]?.slot));
+const read=(bytes,version)=>parseCharacter(bytes,id=>!!items[id],id=>!!skills.nodes[id],id=>wearable.has(items[id]?.slot),version);
 const outfits=[['Armour_LowerBody',8],['Armour_UpperBody',6],['Armour_Head',5]].map(([kind,bit])=>({bit,id:Number(Object.keys(items).find(id=>items[id].slot===kind))}));
 const skillIds=Object.keys(skills.nodes).slice(0,3).map(Number);
 function compact(count){
@@ -161,4 +163,104 @@ test('catalogue miss fallback refuses unknown flags, duplicate slots, unsorted s
 test('a catalogue miss does not permit an inventory of arbitrary unrecognised IDs',()=>{
   const c=withUnknown();c.main=c.main.map(e=>({...e,itemId:UNKNOWN}));
   assert.throws(()=>read(buildCharacter(c)));
+});
+
+// One effect, four worn pieces and two references to the hotbar. Durability 5
+// places a false "05 00 00 00" inventory header after the unrecognised item.
+function decemberCharacter() {
+  const c = withUnknown(2);
+  c._equipMask |= 0x50000;
+  const mid = Buffer.alloc(4 + 22 + 6 + 4, 0xa7);
+  mid.writeUInt32LE(1);
+  mid.writeUInt16LE(0x0d, 4 + 20);
+  mid.writeUInt32LE(c._equipMask, mid.length - 4);
+  c._raw.mid = mid;
+  c.main = [
+    { ...c.main[3], slot: 0 },
+    { slot: 16, itemId: 1434284689, count: 1, level: 35, durability: 5, maxDurability: 300, socket: '0000000000' },
+    { ...c.main[2], slot: 21 },
+  ];
+  c.extra = [{ slot: 31, itemId: 2818493303, count: 4 }];
+  c._raw.between = Buffer.from([16, 0, 21, 0, 5, 3, 4, 1]);
+  c._raw.tail = Buffer.alloc(30, 0x8e);
+  c._raw.tail.writeUInt32LE(0x00030002);
+  return c;
+}
+
+test('v4 metadata and v6 inventory survive an XP edit with an unknown item and a false empty header', async () => {
+  await sv2c.init();
+  const header = Buffer.alloc(0x30);
+  header.write('SV2C');
+  header.writeUInt32LE(2, 4);
+  const section = (name, type, version, payload) => {
+    const head = Buffer.alloc(14);
+    head.write('S2BH');
+    head.writeUInt32LE(2, 4);
+    head[8] = type;
+    head[9] = 1;
+    head.writeUInt32LE(version, 10);
+    return { name, head, compressed: true, changed: true, payload };
+  };
+  const payload = buildCharacter(decemberCharacter());
+  const blocks = [section('character_data', 10, 4, Buffer.alloc(22)), section('player_character', 9, 6, payload)];
+  const original = await sv2c.parse(await sv2c.build({ header, blocks }, zstdCompressSync), zstdDecompressSync);
+  const [metadata, body] = original.blocks;
+  const c = read(body.payload, body.head.readUInt32LE(10));
+  assert.deepEqual(c.main.map(e => e.itemId), [UNKNOWN, 1434284689, 1457307757]);
+  assert.equal(c.extra[0].slot, 31);
+  assert.deepEqual(buildCharacter(c), payload);
+  const changed = { ...body, changed: true, payload: buildCharacter({ ...c, xp: 12345 }) };
+  const result = await sv2c.build({ header: original.header, blocks: [metadata, changed] }, zstdCompressSync);
+  const reopened = await sv2c.parse(result, zstdDecompressSync);
+  assert.deepEqual(reopened.blocks[0].raw, metadata.raw);
+  assert.deepEqual(reopened.blocks[1].head, body.head);
+  const expected = Buffer.from(payload);
+  expected.writeUInt32LE(12345, 0x3e);
+  assert.deepEqual(reopened.blocks[1].payload, expected);
+});
+
+for (const version of [5, 6]) test(`v${version} preserves both hotbar references when removing a worn item`, () => {
+  const fixture = decemberCharacter();
+  if (version === 5) {
+    fixture._raw.mid = fixture._raw.mid.subarray(-8);
+    fixture._raw.tail = fixture._raw.tail.subarray(0, 22);
+  }
+  const c = read(buildCharacter(fixture), version);
+  const next = read(buildCharacter({ ...c, equipment: c.equipment.slice(1) }), version);
+  assert.equal(next._equipMask, c._equipMask & ~(1 << 5));
+  assert.deepEqual(next._raw.between, fixture._raw.between);
+  assert.deepEqual(next._raw.tail, fixture._raw.tail);
+  assert.deepEqual(next.main, c.main);
+  assert.deepEqual(next.extra, c.extra);
+});
+
+test('v6 accepts a new character with no active effects, no equipment and no backpack', () => {
+  const c = compact(0);
+  c._raw.mid = Buffer.alloc(8);
+  c._raw.tail = decemberCharacter()._raw.tail;
+  const bytes = buildCharacter(c);
+  const opened = read(bytes, 6);
+  assert.equal(opened.equipment.length, 0);
+  assert.equal(opened.main.length, 2);
+  assert.deepEqual(buildCharacter(opened), bytes);
+});
+
+test('v6 does not scan past damaged effects, masks, inventory counts or trailers', () => {
+  const fixture = decemberCharacter();
+  const bytes = buildCharacter(fixture);
+  const header = bytes.indexOf(fixture._raw.between);
+  assert.ok(header > 0);
+  for (const change of [
+    b => b.writeUInt32LE(0xffffffff, 0x46),
+    b => b.writeUInt16LE(0x20, 0x46 + 4 + 20),
+    b => b.writeUInt32LE(fixture._equipMask ^ 1, 0x46 + fixture._raw.mid.length - 4),
+    b => b.writeUInt32LE(fixture._equipMask ^ 0x10000, 0x46 + fixture._raw.mid.length - 4),
+    b => b.fill(0, header + 5, header + 8),
+    b => b.writeUInt32LE(0, b.length - 30),
+  ]) {
+    const bad = Buffer.from(bytes);
+    change(bad);
+    assert.throws(() => read(bad, 6), /não encontrado/);
+  }
+  assert.throws(() => read(bytes.subarray(0, -1), 6), /não encontrado/);
 });

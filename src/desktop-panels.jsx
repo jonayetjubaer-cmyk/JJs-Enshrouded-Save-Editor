@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import DesktopSkillTree from './DesktopSkillTree.jsx';
-import { items, skills, itemName, skillName, descricaoDe, newEntry, nomeConhecimento, ATRIBUTOS, atributosDaArvore } from './gamedata.js';
+import { items, skills, itemName, itemSearchText, skillName, descricaoDe, newEntry, nomeConhecimento, ATRIBUTOS, atributosDaArvore } from './gamedata.js';
 import capacities from '../data/backpack-capacities.json';
 import knowledgeMap from '../data/conhecimento.json';
 import { inventoryLayout, entryAt, replaceSlots } from '../shared/inventory.mjs';
@@ -155,7 +155,7 @@ export function CatalogDialog({ model, layout, onAdd, onClose, report }) {
     .map(([key, item]) => {
       const id = Number(key), name = itemName(id);
       return { key, id, name, category: item.category, rarity: item.rarity, maxStack: item.maxStack || 1, entry: { itemId: id },
-        search: `${key} ${name} ${item.en} ${item.pt} ${item.debug} ${t(item.category)}`.toLowerCase() };
+        search: `${itemSearchText(id)} ${t(item.category).toLowerCase()}` };
     }), [locale]);
   const checked = selectedOnly ? selection : null;
   const rows = useMemo(() => catalog.filter(r => checked ? checked.has(r.id) :
@@ -230,7 +230,8 @@ export function InventoryPanel({ model, onChange, ask, report, equipment = false
   const bits = equipmentBits(model.equipMask);
   const rows = equipment ? model.equipment.map((entry) => ({ key: `equipment:${entry.slot}`, entry, name: itemName(entry.itemId), position: EQUIPMENT[bits[entry.slot]] || `Slot ${bits[entry.slot]}`, slotNumber: bits[entry.slot], category: category(entry.itemId), rarity: itemRarity(entry), count: entry.count, level: entry.level ?? '—' }))
     : ['main', 'extra'].flatMap((c) => model[c].filter((e) => e.count > 0).map((entry) => ({ key: `${c}:${entry.slot}`, entry, name: itemName(entry.itemId), container: c === 'extra' ? 'Backpack' : entry.slot >= 16 && entry.slot < 24 ? 'ALT bar' : entry.slot >= 24 && entry.slot < 32 ? 'Action bar' : 'Inventory', slotNumber: entry.slot + 1, category: category(entry.itemId), rarity: itemRarity(entry), count: entry.count, level: entry.level ?? '—' })));
-  const visible = rows.filter((r) => `${r.name} ${r.entry.itemId} ${items[r.entry.itemId]?.debug}`.toLowerCase().includes(filter.toLowerCase()) && (cat === 'all' || r.category === cat) && (container === 'all' || r.container === container)).sort((a, b) => compareRows(a, b, sort.key, sort.direction));
+  const query = filter.trim().toLowerCase();
+  const visible = rows.filter((r) => (!query || itemSearchText(r.entry.itemId).includes(query)) && (cat === 'all' || r.category === cat) && (container === 'all' || r.container === container)).sort((a, b) => compareRows(a, b, sort.key, sort.direction));
   const picked = rows.find((r) => r.key === selected);
   const free = catalogFreeSlots(model, layout, items)[0];
   const update = (entry) => onChange(equipment ? { ...model, equipment: model.equipment.map((e) => e.slot === entry.slot ? entry : e) } : replaceSlots(model, [[selected, entry]]));
