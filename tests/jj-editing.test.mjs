@@ -37,13 +37,33 @@ test('a batch never overwrites locked entries or partially adds items when space
 
 test('duplicating an inventory item preserves its socket, extras and both containers', () => {
   const before = sample(), snapshot = structuredClone(before);
-  const result = duplicateItem(before, 'main:0', layout);
+  const result = duplicateItem(before, 'main:0', layout, { 30: { maxStack: 20 }, 40: {} });
   assert.equal(result.key, 'main:1');
   assert.deepEqual(result.model.main[1], { ...before.main[0], slot: 1 });
   assert.notEqual(result.model.main[1], before.main[0]);
   assert.deepEqual(result.model.extra, before.extra);
   assert.deepEqual(result.model.knowledge, before.knowledge);
   assert.deepEqual(before, snapshot);
+});
+
+test('duplicating an old stack caps only the copy and skips locked slots', () => {
+  const catalog = JSON.parse(fs.readFileSync(new URL('../data/items.json', import.meta.url)));
+  for (const [itemId, count, expected] of [[2088950950, 50, 1], [3737838005, 5, 1], [2283229289, 100, 100], [2283229289, 120, 100]]) {
+    const before = { main: [{ slot: 0, itemId, count }, { slot: 1, itemId: 2401761590, count: 0 }], extra: [] };
+    const result = duplicateItem(before, 'main:0', layout, catalog);
+    assert.equal(result.key, 'extra:0');
+    assert.deepEqual(result.model.extra, [{ slot: 0, itemId, count: expected }]);
+    assert.deepEqual(result.model.main, before.main);
+    assert.equal(before.main[0].count, count);
+  }
+});
+
+test('stackable throwables cannot get a gem socket even at quantity one', () => {
+  const catalog = JSON.parse(fs.readFileSync(new URL('../data/items.json', import.meta.url)));
+  for (const [id, item] of Object.entries(catalog)) {
+    if (item.category !== 'Weapons' || item.maxStack === 1) continue;
+    assert.throws(() => addGemSocket({ itemId: Number(id), slot: 0, count: 1 }, catalog), /only be added/);
+  }
 });
 test('moving into an occupied slot swaps containers without losing either item', () => {
   const before = sample(), snapshot = structuredClone(before);
@@ -52,7 +72,7 @@ test('moving into an occupied slot swaps containers without losing either item',
   assert.deepEqual(after.extra[0], { ...before.main[0], slot: 0 });
   assert.deepEqual(before, snapshot);
   assert.throws(() => moveItem(before, 'main:0', 'extra:99', layout), /outside/);
-  assert.throws(() => duplicateItem(before, 'main:0', { all: ['main:0', 'extra:0'] }), /no free/);
+  assert.throws(() => duplicateItem(before, 'main:0', { all: ['main:0', 'extra:0'] }, { 30: { maxStack: 20 }, 40: {} }), /no free/);
 });
 test('equipped backpack removal is refused until its contents are empty', () => {
   const before = sample();
@@ -86,7 +106,7 @@ test('editing a real gem socket preserves the little-endian ID and clamps its by
 test('adding a gem socket preserves weapon properties and existing gem data', () => {
   const weapon = { slot: 7, itemId: 42, count: 1, level: 35, durability: 80, maxDurability: 150,
     appearance: 'deadbeef', upgrades: 2, maxUpgrades: 5 };
-  const snapshot = structuredClone(weapon), catalog = { 42: { category: 'Weapons' }, 43: { category: 'Tools' } };
+  const snapshot = structuredClone(weapon), catalog = { 42: { category: 'Weapons', maxStack: 1 }, 43: { category: 'Tools' } };
   const added = addGemSocket(weapon, catalog);
   assert.deepEqual(added, { ...weapon, socket: '0000000000' });
   assert.deepEqual(weapon, snapshot);

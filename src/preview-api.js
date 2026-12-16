@@ -1,9 +1,9 @@
 // Development-only, explicitly selected sample data. This bridge never reads or writes game files.
-import { items, skills, newEntry } from './gamedata.js';
+import { items, skills, newEntry, canAddItem } from './gamedata.js';
 import knowledge from '../data/conhecimento.json';
 
 export function createPreviewApi() {
-  const catalog = Object.entries(items);
+  const catalog = Object.entries(items).filter(([, item]) => canAddItem(item));
   const find = (test) => Number(catalog.find(([, item]) => test(item))?.[0]);
   const bow = 1457307757, pickaxe = 3905532315, tea = 2818493303;
   const chest = find((i) => i.slot === 'Armour_UpperBody' && !/^Vanity/.test(i.debug));

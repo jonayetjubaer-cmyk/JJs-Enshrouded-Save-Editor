@@ -3,7 +3,7 @@ import { entryAt, replaceSlots } from '../shared/inventory.mjs';
 
 export function catalogFreeSlots(model, layout, catalog) {
   const occupied = new Set(['main', 'extra'].flatMap(container =>
-    model[container].filter(e => e.count > 0 || !Object.hasOwn(catalog, e.itemId)).map(e => `${container}:${e.slot}`)));
+    model[container].filter(e => e.count > 0 || !Object.hasOwn(catalog, e.itemId) || catalog[e.itemId].preserveOnly).map(e => `${container}:${e.slot}`)));
   return layout.all.filter(key => !occupied.has(key));
 }
 
@@ -11,19 +11,23 @@ export function addCatalogItems(model, layout, selection, catalog, makeEntry) {
   const free = catalogFreeSlots(model, layout, catalog);
   if (selection.size > free.length) throw new Error(t('There are not enough free slots for the selected items.'));
   const changes = [...selection].map(([id, quantity], i) => {
-    if (!Object.hasOwn(catalog, id)) throw new Error(t('Item desconhecido: {id}', { id }));
+    if (!Object.hasOwn(catalog, id) || catalog[id].preserveOnly || catalog[id].legacy) throw new Error(t('Item desconhecido: {id}', { id }));
     const key = free[i];
     return [key, makeEntry(id, Number(key.split(':')[1]), quantity, undefined, model.level)];
   });
   return { model: changes.length ? replaceSlots(model, changes) : model, keys: changes.map(([key]) => key) };
 }
 
-export function duplicateItem(model, key, layout) {
+export function duplicateItem(model, key, layout, catalog) {
   const entry = entryAt(model, key);
-  const target = layout.all.find((slot) => !entryAt(model, slot));
   if (!entry) throw new Error(t("Select an item first."));
+  const item = catalog[entry.itemId];
+  if (!item || item.preserveOnly || item.legacy) throw new Error(t('Item desconhecido: {id}', { id: entry.itemId }));
+  const target = catalogFreeSlots(model, layout, catalog)[0];
   if (!target) throw new Error(t("There are no free inventory slots."));
-  return { model: replaceSlots(model, [[target, entry]]), key: target };
+  // Cap only the new copy. Loading a pre-patch stack must never discard items.
+  const copy = { ...entry, count: Math.min(entry.count, item.maxStack) };
+  return { model: replaceSlots(model, [[target, copy]]), key: target };
 }
 
 export function moveItem(model, from, to, layout) {
@@ -55,8 +59,10 @@ export function readSocket(hex = '0000000000') {
   return { itemId: (bytes[0] | bytes[1] << 8 | bytes[2] << 16 | bytes[3] << 24) >>> 0, level: bytes[4] };
 }
 
+export const canSocket = item => item?.category === 'Weapons' && item.maxStack === 1;
+
 export function addGemSocket(entry, catalog) {
-  if (catalog[entry.itemId]?.category !== 'Weapons') {
+  if (!canSocket(catalog[entry.itemId])) {
     throw new Error(t('Gem sockets can only be added to weapons.'));
   }
   if (entry.socket !== undefined) return entry;

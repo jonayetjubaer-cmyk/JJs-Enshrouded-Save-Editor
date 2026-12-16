@@ -11,7 +11,7 @@ export const tex = (name) => (name ? `${ASSET_BASE}ui/${name}.webp` : undefined)
 export const ttex = (name) => `${ASSET_BASE}ui/tinted/${name}.webp`;
 export const itemIcon = (itemId) => {
   const it = items[itemId];
-  return it ? `${ASSET_BASE}icons/${it.debug}_icon.webp` : undefined;
+  return it && !it.preserveOnly ? `${ASSET_BASE}icons/${it.debug}_icon.webp` : undefined;
 };
 
 // cores do jogo já convertidas (r, g, b, alfa); intensidade > 1 clareia

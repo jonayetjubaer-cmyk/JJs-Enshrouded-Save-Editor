@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import DesktopSkillTree from './DesktopSkillTree.jsx';
-import { items, skills, itemName, itemSearchText, skillName, descricaoDe, newEntry, nomeConhecimento, ATRIBUTOS, atributosDaArvore } from './gamedata.js';
+import { items, skills, itemName, itemSearchText, canAddItem, skillName, descricaoDe, newEntry, nomeConhecimento, ATRIBUTOS, atributosDaArvore } from './gamedata.js';
 import capacities from '../data/backpack-capacities.json';
 import knowledgeMap from '../data/conhecimento.json';
 import { inventoryLayout, entryAt, replaceSlots } from '../shared/inventory.mjs';
 import { estadoTexto } from '../shared/knowledge.mjs';
-import { addCatalogItems, catalogFreeSlots, duplicateItem, moveItem, removeEquipment, setUpgrades, addGemSocket, readSocket, writeSocket, equipmentBits, compareRows } from './editor-model.mjs';
+import { addCatalogItems, catalogFreeSlots, duplicateItem, moveItem, removeEquipment, setUpgrades, canSocket, addGemSocket, readSocket, writeSocket, equipmentBits, compareRows } from './editor-model.mjs';
 import { checkTree, knownTotal, pointsUsed, totalKey } from './treecheck.js';
 import { itemIcon } from './ui.js';
 import { api, IS_PREVIEW } from './platform.js';
@@ -112,7 +112,7 @@ const itemCell = row => <ItemCell row={row} />;
 function ItemDetails({ entry, onChange, onRemove, onDuplicate, notice }) {
   if (!entry) return <aside className="jj-inspector"><Empty title={t("Select an item")}>{t("Choose a row to inspect or edit its properties.")}</Empty></aside>;
   const item = items[entry.itemId];
-  if (!item) return <aside className="jj-inspector"><h2>{t('Unknown item #{v0}', {v0: entry.itemId})}</h2><p className="jj-note warning">{t('This item is not in the catalogue. It will be preserved unchanged when you save. Edit or remove it in the game first.')}</p></aside>;
+  if (!item || item.preserveOnly) return <aside className="jj-inspector"><h2>{item ? itemName(entry.itemId) : t('Unknown item #{v0}', {v0: entry.itemId})}</h2><p className="jj-note warning">{t('This item is not in the catalogue. It will be preserved unchanged when you save. Edit or remove it in the game first.')}</p></aside>;
   const set = (key, value) => onChange({ ...entry, [key]: value });
   const socket = entry.socket !== undefined ? readSocket(entry.socket) : null;
   const gems = Object.keys(items).filter((id) => items[id].category === 'WeaponGem').map(Number).sort((a, b) => itemName(a).localeCompare(itemName(b)));
@@ -124,7 +124,7 @@ function ItemDetails({ entry, onChange, onRemove, onDuplicate, notice }) {
       {entry.upgrades !== undefined && <NumberField label={t("Upgrades")} value={entry.upgrades} max={entry.maxUpgrades} onChange={(v) => onChange(setUpgrades(entry, v))} />}
       {entry.durability !== undefined && <NumberField label={t("Durability")} value={entry.durability} max={entry.maxDurability} onChange={(v) => set('durability', v)} />}
       {entry.liquid !== undefined && <NumberField label={t("Liquid")} value={entry.liquid} max={entry.maxLiquid} onChange={(v) => set('liquid', v)} />}
-      {!socket && item.category === 'Weapons' && <Button className="jj-full" icon="plus" onClick={() => onChange(addGemSocket(entry, items))}>{t('Add gem socket')}</Button>}
+      {!socket && canSocket(item) && <Button className="jj-full" icon="plus" onClick={() => onChange(addGemSocket(entry, items))}>{t('Add gem socket')}</Button>}
       {socket && <><label className="jj-field jj-full"><span>{t("Socketed gem")}</span><select value={socket.itemId} onChange={(e) => set('socket', writeSocket(Number(e.target.value), socket.level || 1))}><option value={0}>{t("No gem")}</option>{socket.itemId > 0 && !items[socket.itemId] && <option value={socket.itemId}>{t("Unknown gem #{v0}", {v0: (socket.itemId)})}</option>}{gems.map((id) => <option key={id} value={id}>{itemName(id)}</option>)}</select></label>
         {socket.itemId > 0 && <NumberField label={t("Gem level")} min={1} max={255} value={socket.level} onChange={(v) => set('socket', writeSocket(socket.itemId, v))} />}</>}
     </div>
@@ -133,7 +133,7 @@ function ItemDetails({ entry, onChange, onRemove, onDuplicate, notice }) {
       {entry.durability !== undefined && <Button onClick={() => set('durability', entry.maxDurability)}>{t("Repair")}</Button>}
       {item?.maxStack > 1 && <Button onClick={() => set('count', item.maxStack)}>{t("Max stack")}</Button>}
       {entry.liquid !== undefined && <Button onClick={() => set('liquid', entry.maxLiquid)}>{t("Fill")}</Button>}
-      {onDuplicate && <Button icon="copy" onClick={onDuplicate}>{t("Duplicate")}</Button>}
+      {onDuplicate && !item.legacy && <Button icon="copy" onClick={onDuplicate}>{t("Duplicate")}</Button>}
       {onRemove && <Button danger icon="trash" onClick={onRemove}>{t("Remove")}</Button>}
     </div>
     {notice && <p className="jj-note">{t(notice)}</p>}
@@ -151,7 +151,7 @@ export function CatalogDialog({ model, layout, onAdd, onClose, report }) {
   const [sort, onSort] = useSort();
   const locale = idiomaAtual();
   const catalog = useMemo(() => Object.entries(items)
-    .filter(([, item]) => item.category !== 'Customization' && (item.en || item.pt))
+    .filter(([, item]) => canAddItem(item))
     .map(([key, item]) => {
       const id = Number(key), name = itemName(id);
       return { key, id, name, category: item.category, rarity: item.rarity, maxStack: item.maxStack || 1, entry: { itemId: id },
@@ -160,7 +160,8 @@ export function CatalogDialog({ model, layout, onAdd, onClose, report }) {
   const checked = selectedOnly ? selection : null;
   const rows = useMemo(() => catalog.filter(r => checked ? checked.has(r.id) :
     (categoryFilter === 'all' || r.category === categoryFilter) && (rarityFilter === 'all' || r.rarity === rarityFilter) &&
-    r.search.includes(query.trim().toLowerCase())).sort((a, b) => compareRows(a, b, sort.key, sort.direction)),
+    r.search.includes(query.trim().toLowerCase())).sort((a, b) =>
+      compareRows(a, b, sort.key, sort.direction) || (a.name === b.name ? b.maxStack - a.maxStack : 0)),
     [catalog, checked, categoryFilter, rarityFilter, query, sort]);
   const pages = Math.max(1, Math.ceil(rows.length / 80)), currentPage = Math.min(page, pages - 1);
   useEffect(() => setPage(0), [query, categoryFilter, rarityFilter, selectedOnly, sort]);
@@ -234,12 +235,15 @@ export function InventoryPanel({ model, onChange, ask, report, equipment = false
   const visible = rows.filter((r) => (!query || itemSearchText(r.entry.itemId).includes(query)) && (cat === 'all' || r.category === cat) && (container === 'all' || r.container === container)).sort((a, b) => compareRows(a, b, sort.key, sort.direction));
   const picked = rows.find((r) => r.key === selected);
   const free = catalogFreeSlots(model, layout, items)[0];
+  const lockedSlots = new Set(['main', 'extra'].flatMap(container => model[container]
+    .filter(e => !items[e.itemId] || items[e.itemId].preserveOnly)
+    .map(e => `${container}:${e.slot}`)));
   const update = (entry) => onChange(equipment ? { ...model, equipment: model.equipment.map((e) => e.slot === entry.slot ? entry : e) } : replaceSlots(model, [[selected, entry]]));
   const remove = async () => {
     if (!picked || !await ask(t("Remove item?"), t("Remove {v0} from this character? You can undo this before saving.", {v0: picked.name}), t("Remove"))) return;
     try { onChange(equipment ? removeEquipment(model, picked.entry.slot, items) : replaceSlots(model, [[selected, null]])); setSelected(null); } catch (e) { report(e); }
   };
-  const duplicate = () => { try { const result = duplicateItem(model, selected, { all: catalogFreeSlots(model, layout, items) }); onChange(result.model); setSelected(result.key); } catch (e) { report(e); } };
+  const duplicate = () => { try { const result = duplicateItem(model, selected, layout, items); onChange(result.model); setSelected(result.key); } catch (e) { report(e); } };
   return <><div className="jj-panel-toolbar"><div><h2>{equipment ? t("Equipped items") : t("Inventory")}</h2><span className="jj-muted">{equipment ? tn("{v0} equipped piece", "{v0} equipped pieces", rows.length, {v0: rows.length}) : t("{v0} occupied / {v1} available slots", {v0: rows.length, v1: layout.all.length})}</span></div><span className="jj-spacer" />{!equipment && <Button primary icon="plus" onClick={() => setAdd(true)} disabled={!free}>{t("Add item…")}</Button>}</div>
     <div className="jj-filterbar"><span className="jj-search"><Icon name="search" /><input aria-label={t("Filter inventory")} value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("Filter by name or ID…")} /></span>
       <select aria-label={t("Item category")} value={cat} onChange={(e) => setCat(e.target.value)}><option value="all">{t("All categories")}</option>{[...new Set(rows.map((r) => r.category))].sort().map((c) => <option key={c} value={c}>{t(c)}</option>)}</select>
@@ -248,7 +252,7 @@ export function InventoryPanel({ model, onChange, ask, report, equipment = false
       ...(equipment ? [{ key: 'position', label: t("Equipment slot"), width: 135 }] : [{ key: 'slotNumber', label: t("Slot"), width: 60 }]),
       { key: 'name', label: t("Item"), render: itemCell }, ...(!equipment ? [{ key: 'container', label: t("Container"), width: 100 }] : []),
       { key: 'count', label: t("Count"), width: 70 }, { key: 'level', label: t("Level"), width: 60 }, { key: 'rarity', label: t("Rarity"), width: 100, render: (r) => <span className={`jj-rarity r${r.rarity}`}>{t(RARITY[r.rarity])}</span> },
-    ]} />{!equipment && <div className="jj-table-footer"><label>{t("Move selected to")} <select aria-label={t("Move item destination")} value={moveTo} onChange={(e) => setMoveTo(e.target.value)}><option value="">{t("Choose slot…")}</option>{layout.all.filter((k) => k !== selected).map((key) => <option key={key} value={key}>{key.startsWith('extra') ? t("Backpack") : t("Main")} · {Number(key.split(':')[1]) + 1}{entryAt(model, key) ? t(" (swap)") : t(" (empty)")}</option>)}</select></label><Button icon="arrow" disabled={!picked || !moveTo || !items[picked.entry.itemId] || (entryAt(model, moveTo) && !items[entryAt(model, moveTo).itemId])} onClick={() => { try { onChange(moveItem(model, selected, moveTo, layout)); setSelected(moveTo); setMoveTo(''); } catch (e) { report(e); } }}>{t("Move / swap")}</Button></div>}</div>
+    ]} />{!equipment && <div className="jj-table-footer"><label>{t("Move selected to")} <select aria-label={t("Move item destination")} value={moveTo} onChange={(e) => setMoveTo(e.target.value)}><option value="">{t("Choose slot…")}</option>{layout.all.filter((k) => k !== selected && !lockedSlots.has(k)).map((key) => <option key={key} value={key}>{key.startsWith('extra') ? t("Backpack") : t("Main")} · {Number(key.split(':')[1]) + 1}{entryAt(model, key) ? t(" (swap)") : t(" (empty)")}</option>)}</select></label><Button icon="arrow" disabled={!picked || !moveTo || lockedSlots.has(selected) || lockedSlots.has(moveTo)} onClick={() => { try { onChange(moveItem(model, selected, moveTo, layout)); setSelected(moveTo); setMoveTo(''); } catch (e) { report(e); } }}>{t("Move / swap")}</Button></div>}</div>
       <ItemDetails entry={picked?.entry} onChange={update} onRemove={picked ? remove : null} onDuplicate={!equipment && free && picked ? duplicate : null} notice={equipment ? t("Equip new pieces in the game. This editor can change or remove the pieces already equipped.") : null} />
     </div>{add && <CatalogDialog model={model} layout={layout} onAdd={({ model: next, keys }) => { onChange(next); setSelected(keys[0] ?? null); }} onClose={() => setAdd(false)} report={report} />}</>;
 }

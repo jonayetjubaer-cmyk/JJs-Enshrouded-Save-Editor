@@ -1,5 +1,13 @@
 # JJ edition validation
 
+## 0.2.5 — 16 December 2026
+
+The installed game was Steam build 27410447. Its 4,335 registered item IDs matched the editor for stack limit, category, equipment slot, rarity and level range. The catalog offers 4,033 named entries with icons. The lookup table also retains older IDs for existing saves.
+
+To check a future game update, use a fresh local export of `keen::ItemInfo` and `keen::ItemRegistryResource` from kfc-parser. Run `node scripts/check-item-registry.mjs <export-directory>` from the repository root. This command reports mismatches by item ID and exits with a nonzero status on differences. It reads only the exported JSON and the editor catalog. Matching names alone can be misleading because the two Incendiary Ball IDs have different limits.
+
+The desktop save API passed in-memory additions and reloads for all 127 updated stack limits and 33 new catalog entries. Tests checked all 94 recognition-only IDs and 13 of those IDs in worn equipment slots. A saved stack of 50 Spawners remained intact when editing XP, and duplicating it produced one Spawner. These checks used simulated native file operations. In-game loading remains unverified.
+
 ## 0.2.4 — 15 December 2026
 
 - Tested eight files from two characters with `character_data` v4 and `player_character` v6. The [new-character fixture](https://github.com/tremtyachiysr-boop/enshrouded-game-editor/blob/main/test/fixtures/new-character-no-bag.ksd) and [save with backups](https://github.com/tremtyachiysr-boop/enshrouded-game-editor/issues/1#issuecomment-7441624773) were available on December 5. These files predate the reported December 8 cutoff.

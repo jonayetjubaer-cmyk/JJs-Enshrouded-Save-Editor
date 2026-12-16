@@ -245,6 +245,25 @@ test('v6 accepts a new character with no active effects, no equipment and no bac
   assert.deepEqual(buildCharacter(opened), bytes);
 });
 
+test('v6 preserves older counts, new full stacks and seasonal equipment when editing XP', () => {
+  const c = decemberCharacter();
+  c.equipment[1].itemId = 2401761590;
+  c.main = [{ itemId: 2283229289, count: 100, slot: 0 }, { itemId: 2088950950, count: 50, slot: 16 },
+    { itemId: 227143323, count: 100, slot: 21 }];
+  c.extra = [{ itemId: 2992740264, count: 1000, slot: 31 }];
+  const original = buildCharacter(c);
+  const readBack = read(original, 6);
+  const edited = { ...readBack, xp: readBack.xp + 1 };
+  const editable = id => items[id] && !items[id].preserveOnly;
+  assert.ok(unknownItemsUnchanged(readBack, edited, editable));
+  assert.ok(!unknownItemsUnchanged(readBack, { ...edited, equipment: edited.equipment.slice(2) }, editable));
+  const expected = Buffer.from(original);
+  expected.writeUInt32LE(edited.xp, 0x3e);
+  assert.deepEqual(buildCharacter(edited), expected);
+  assert.deepEqual(readBack.main.map(e => e.count), [100, 50, 100]);
+  assert.equal(readBack.extra[0].count, 1000);
+});
+
 test('v6 does not scan past damaged effects, masks, inventory counts or trailers', () => {
   const fixture = decemberCharacter();
   const bytes = buildCharacter(fixture);

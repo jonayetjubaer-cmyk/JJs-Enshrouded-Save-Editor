@@ -1,4 +1,4 @@
-JJ's Enshrouded Save editor 0.2.4
+JJ's Enshrouded Save editor 0.2.5
 Author and publisher: Jonaex LTD
 Nexus: https://www.nexusmods.com/enshrouded/mods/249
 Jonaex LTD Discord: https://discord.gg/w5qGfqm7UY
@@ -27,7 +27,7 @@ Hover over icons for a larger preview or select a row to inspect stats.
 In Skills, switch to Skill tree to pan, zoom and select nodes to edit ranks.
 The skill-point budget validates edits; it does not grant points in the game.
 
-Select a weapon and press Add gem socket to create its socket, then choose
+Select a non-stackable weapon and press Add gem socket, then choose
 a gem and gem level. Scroll the properties panel if necessary.
 To add dyes, use Inventory > Add item… and choose Dyes. Check the palettes,
 set each quantity (up to 50), then press Add selected.
@@ -35,8 +35,13 @@ set each quantity (up to 50), then press Add selected.
 Search the catalog for Ambergris Bow, Grey Amber Bow or Gray Amber Bow.
 They all find the same bow. The original Amber Bow is a separate item.
 
-This preview fixes an inventory issue in December saves. Unfamiliar items
-stay locked so you can edit other fields without changing those items.
+Search for “bombs” to find the 100-count variants. Check the Max stack
+column when two items share a name. Select an existing stack in Inventory
+and click Max stack to fill it. Duplicate caps the new copy at the current
+limit without changing the original. The catalog uses game build 27410447.
+
+Some items are recognized only to preserve them in existing saves.
+They stay locked while you edit other fields.
 If a version warning appears, please report the full message and editor
 version at https://github.com/jonayetjubaer-cmyk/JJs-Enshrouded-Save-Editor/issues
 Loading an edited character in the game still needs verification.

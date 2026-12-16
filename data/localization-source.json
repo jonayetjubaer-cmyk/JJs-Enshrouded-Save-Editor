@@ -1,21 +1,21 @@
 {
-  "source": "Installed Enshrouded 1.0 official localization",
-  "extractor": "kfc-parser v0.2.0 + scripts/extract-game-locales.mjs",
+  "source": "Installed Enshrouded build 27410447, official item names and stat labels",
+  "extractor": "kfc-parser v0.2.0, item name GUIDs and official localization",
   "languages": {
     "it": {
-      "items": 4019,
+      "items": 4146,
       "skillDescriptions": 243,
       "knowledgeNames": 0,
       "statLabels": 307
     },
     "fr": {
-      "items": 4019,
+      "items": 4146,
       "skillDescriptions": 243,
       "knowledgeNames": 0,
       "statLabels": 307
     },
     "de": {
-      "items": 4019,
+      "items": 4146,
       "skillDescriptions": 243,
       "knowledgeNames": 0,
       "statLabels": 307
