@@ -1,5 +1,13 @@
 # JJ edition changelog
 
+## 0.2.5 — 16 December 2026
+
+- Update 127 stack limits to match game build 27410447. Twelve throwables and 88 consumables now stack to 100, and 25 materials stack to 1,000. Spawner and Sparkworks Trigger Zone now stack to one.
+- Preserve existing oversized stacks when editing other fields. Duplicate respects the new limit. Stackable throwables no longer offer Add gem socket.
+- Add 33 catalog entries including the missing fishing gear, Dimweald variants, pillows, curtains and Sound Player. Search for “bombs” to find powder balls, the Incendiary Ball and the Explosive Crawler.
+- Refresh item names and stats, including the Ashwind Strider and Sky Specter sets, leech values and Renewal upgrades.
+- Recognize another 94 items in existing saves without allowing edits or additions. Keep older IDs readable and exclude retired items from the catalog.
+
 ## 0.2.4 — 15 December 2026
 
 - Fix an inventory that could appear empty or open read-only when a December character save contained an unfamiliar item. Keep those items locked and preserve their data when saving other changes.

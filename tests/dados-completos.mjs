@@ -57,16 +57,17 @@ conferir(skills.links.length > 0, `${skills.links.length} ligações entre nós`
 
 // ----------------------------------------------------------------- itens
 const ids = Object.keys(items);
-conferir(ids.length === 4263, `${ids.length} itens`);
+conferir(ids.length === 4390, `${ids.length} itens`);
 for (const campo of ['debug', 'pt', 'en', 'category', 'rarity', 'maxStack', 'minLevel', 'maxLevel']) {
   const faltam = ids.filter((i) => items[i][campo] === undefined);
   conferir(faltam.length === 0, `todo item tem "${campo}" (${faltam.length} sem)`);
 }
 
 // o ícone do item é montado a partir do nome de depuração
-const semIcone = ids.filter((i) => !fs.existsSync(path.join(RAIZ, 'build-assets', 'game', 'icons', `${items[i].debug}_icon.webp`)));
-conferir(semIcone.length < ids.length * 0.1,
-  `${ids.length - semIcone.length} de ${ids.length} itens têm ícone em build-assets`);
+const visiveis = ids.filter(id => !items[id].preserveOnly && !items[id].legacy && (items[id].en || items[id].pt));
+const semIcone = visiveis.filter((i) => !fs.existsSync(path.join(RAIZ, 'build-assets', 'game', 'icons', `${items[i].debug}_icon.webp`)));
+conferir(visiveis.length === 4033 && semIcone.length === 0,
+  `${visiveis.length - semIcone.length} de ${visiveis.length} itens do catálogo têm ícone em build-assets`);
 
 // ----------------------------------------------------------------- conhecimento
 const ck = Object.keys(conhecimento);

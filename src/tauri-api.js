@@ -59,7 +59,7 @@ function publicModel(path, modified, s) {
 }
 
 function checkModel(m, original) {
-  if (!unknownItemsUnchanged(original, m, isItem)) throw new Error(t('Unknown inventory items must stay unchanged. Edit or remove them in the game first.'));
+  if (!unknownItemsUnchanged(original, m, id => isItem(id) && !items[id].preserveOnly)) throw new Error(t('Unknown inventory items must stay unchanged. Edit or remove them in the game first.'));
   const ints = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
   if (!ints(m.level, 1000) || !ints(m.xp, 0xffffffff)) throw new Error(t('Nível ou XP inválido'));
   for (const s of m.skills) if (!isSkill(s.id) || !ints(s.level, 255)) throw new Error(t('Habilidade inválida'));

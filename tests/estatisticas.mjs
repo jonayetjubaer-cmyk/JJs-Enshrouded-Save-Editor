@@ -1,8 +1,7 @@
 // As linhas de atributo e as melhorias têm de sair iguais às do jogo.
 //
 // A referência é a captura de tela que acompanha a issue #2: o Gemini Ring, lendário, com as
-// cinco melhorias aplicadas. O que o jogo mostra ali está transcrito abaixo, linha por linha, nos
-// dois idiomas. Se o formato do arquivo de dados ou a montagem mudarem, isto reprova.
+// cinco melhorias aplicadas. A versão 27410447 reduziu o roubo de vida de +3 para +2.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -40,7 +39,7 @@ const ESPERADO = {
       [0, '+1', 'Backstab Mastery', 1311628529],
       [1, '+1', 'Thrust', 2506510512],
       [2, '+1', 'Dagger Mastery', 770186136],
-      [3, '+3', 'Health Leech', null],
+      [3, '+2', 'Health Leech', null],
       [4, '+1', 'Fatal Precision', 3005573120],
     ],
   },
@@ -54,7 +53,7 @@ const ESPERADO = {
       [0, '+1', 'Golpe nas Costas Magistral', 1311628529],
       [1, '+1', 'Ímpeto', 2506510512],
       [2, '+1', 'Domínio de Adagas', 770186136],
-      [3, '+3', 'Roubo de vida', null],
+      [3, '+2', 'Roubo de vida', null],
       [4, '+1', 'Precisão Fatal', 3005573120],
     ],
   },

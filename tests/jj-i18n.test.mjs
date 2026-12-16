@@ -123,6 +123,44 @@ test('Ambergris Bow has one inventory ID across translated names and grey/gray a
   assert.ok(fs.existsSync(new URL('../build-assets/game/icons/Weapon_TX_2H_Bow_Fishing_icon.webp', import.meta.url)));
 });
 
+test('December stack limits apply by item ID and never add equipment fields to throwables', async () => {
+  const game = await gameModule('en');
+  const throws = [2283229289, 1614998716, 4233298973, 1462961786, 3870359442, 4084762910,
+    3145568607, 3124613974, 1105258830, 305542871, 1567174048, 1596935538];
+  const limits = [
+    ...throws.map(id => [id, 100]), [227143323, 100], [817023891, 100], [3509012331, 1000],
+    [2992740264, 1000], [2088950950, 1], [3737838005, 1], [1529443326, 20],
+    [1036114942, 20], [3087876, 20], [4160116201, 500],
+  ];
+  for (const [itemId, count] of limits) {
+    assert.equal(game.items[itemId].maxStack, count);
+    assert.deepEqual(game.newEntry(itemId, 3, count + 1, undefined, 35), { itemId, slot: 3, count });
+    assert.equal(game.newEntry(itemId, 3, 1).count, 1);
+  }
+  assert.ok(game.searchItems('bombs').some(x => x.id === 2283229289));
+  assert.ok(game.searchItems('bombs').some(x => x.id === 1462961786));
+});
+
+test('added gear has matching icons, names and upgrades while restricted records remain unavailable', async () => {
+  const game = await gameModule('en');
+  const stats = json('data/item-stats.json').itens;
+  for (const id of [2969769051, 3344567238, 4051065693, 2632583590, 12775639]) {
+    assert.ok(game.searchItems(game.itemName(id)).some(item => item.id === id));
+    assert.equal(stats[id].p.length, 5);
+    assert.equal(game.newEntry(id, 3, 100).count, 1);
+    assert.ok(fs.existsSync(new URL('../build-assets/game/icons/' + game.items[id].debug + '_icon.webp', import.meta.url)));
+  }
+  assert.equal(game.itemName(1814302688), 'Sky Specter Chest');
+  assert.equal(game.itemName(128408027), 'Ashwind Strider Chest');
+  assert.equal(game.itemName(2799025465), 'Projectile Launcher');
+  assert.equal(game.searchItems('Lightning Trap')[0].id, 2799025465);
+  for (const id of [2401761590, 2833641580, 2263028608, 528166824, 4050776388]) {
+    assert.ok(game.itemName(id));
+    assert.ok(!game.searchItems(String(id)).some(x => x.id === id));
+    assert.throws(() => game.newEntry(id, 0, 1));
+  }
+});
+
 test('all bundled dyes are searchable and create plain stacks with the catalog limit', async () => {
   const game = await gameModule('en'), itemData = json('data/items.json');
   const dyes = Object.entries(itemData).filter(([, item]) => item.category === 'ColorPalette');

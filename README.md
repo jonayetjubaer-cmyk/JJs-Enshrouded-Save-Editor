@@ -1,6 +1,6 @@
 # JJ's Enshrouded Save editor
 
-Windows save editor by **Jonaex LTD**. Version **0.2.4**.
+Windows save editor by **Jonaex LTD**. Version **0.2.5**.
 
 [Download on Nexus Mods](https://www.nexusmods.com/enshrouded/mods/249?tab=files) | [Report a bug](https://github.com/jonayetjubaer-cmyk/JJs-Enshrouded-Save-Editor/issues/new?template=bug_report.yml) | [Upload a save for support](SUPPORT.md)
 
@@ -11,7 +11,8 @@ Windows save editor by **Jonaex LTD**. Version **0.2.4**.
 - Edit character level and experience, item quantities and levels, upgrades, gem sockets and learned skills.
 - Select and add several catalog items at once, inspect larger icons and item stats, and browse the catalog offline without opening a save.
 - Switch between the skills list and an interactive skill tree with zoom, pan and shared rank editing.
-- Add a gem socket to an existing weapon and choose its gem and level. Add dye palettes through the Dyes catalog filter.
+- Add a gem socket to a non-stackable weapon and choose its gem and level. Add dye palettes through the Dyes catalog filter.
+- Browse 4,033 items and search for “bombs” to find the 100-count variants. Stack limits match game build 27410447. Duplicating an oversized stack leaves the original intact and caps the copy at the current limit.
 - Find the Ambergris Bow by its official name, Grey Amber Bow or Gray Amber Bow. Unfamiliar items in supported December saves stay locked while you edit other fields.
 - Undo, discard changes, automatic backups and backup restoration.
 - Full Italian, French and German interface translations, including official item, skill and stat text. English and the original Portuguese option are also available.

@@ -1,7 +1,7 @@
 // Catálogo de itens: categorias com os ícones do menu de produção do jogo, busca, filtros de
 // raridade e tier, grade de ícones e prévia antes de adicionar.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { items, CATEGORY_PT, newEntry, itemName } from './gamedata.js';
+import { items, CATEGORY_PT, newEntry, itemName, itemSearchText, canAddItem } from './gamedata.js';
 import { ttex, itemIcon, rarityColor, RARITY_PT } from './ui.js';
 import { FancyPanel } from './ItemEditor.jsx';
 import { GameButton, Stepper, SlotView, tierOf } from './components.jsx';
@@ -23,8 +23,8 @@ export const CATEGORIES = [
   ['vanity', 'Visual e coleções', 'recipe_category_vanity', (it) => it.category === 'Collectibles' || (it.category === 'Equipment' && /^Vanity/.test(it.debug))],
 ];
 const ALL = Object.entries(items)
-  .filter(([, it]) => !['Customization', 'ColorPalette'].includes(it.category) && (it.pt || it.en))
-  .map(([id, it]) => ({ id: Number(id), ...it, r: BASE_RARITY[it.rarity] || 1, tier: tierOf(Number(id)), q: `${it.pt || ''} ${it.en || ''} ${it.debug}`.toLowerCase() }));
+  .filter(([, it]) => canAddItem(it) && it.category !== 'ColorPalette')
+  .map(([id, it]) => ({ id: Number(id), ...it, r: BASE_RARITY[it.rarity] || 1, tier: tierOf(Number(id)), q: itemSearchText(id) }));
 // Sem ordenar aqui: a ordem alfabética depende do idioma e isto roda uma vez só, na importação.
 // `q` junta os dois idiomas de propósito, para a busca achar o item escrevendo em qualquer um.
 const LIMIT = 280;

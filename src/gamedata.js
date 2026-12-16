@@ -92,14 +92,17 @@ export const CATEGORY_PT = {
   Collectibles: 'Coleção', Vanity: 'Visual', Gems: 'Gema',
 };
 
-const HIDDEN = new Set(['Customization']); // Character customization entries are not inventory items.
+// Keep old IDs and recognition-only records available when opening saves, but
+// offer only named inventory items from the current registry for creation.
+export const canAddItem = item => Boolean(item && !item.preserveOnly && !item.legacy &&
+  item.category !== 'Customization' && (item.en || item.pt));
 export function itemSearchText(id) {
   const item = items[id];
   if (!item) return `#${id}`;
   return [id, item.en, item.pt, item.it, item.fr, item.de, item.debug, ...(item.aliases || [])].join(' ').toLowerCase();
 }
 
-const itemList = Object.entries(items).filter(([, it]) => !HIDDEN.has(it.category)).map(([id, it]) => ({
+const itemList = Object.entries(items).filter(([, it]) => canAddItem(it)).map(([id, it]) => ({
   id: Number(id), ...it,
   search: itemSearchText(id),
 }));
@@ -135,11 +138,12 @@ const RARIDADE = { Common: 1, Uncommon: 2, Rare: 3, Epic: 4, Legendary: 5 };
 const SEM_EXTRAS = new Set(['Glider', 'HookShot', 'Invalid']); // planador, arpéu e chaves
 
 export function newEntry(itemId, slot, count, template, nivelPersonagem) {
+  const it = items[itemId];
+  if (!canAddItem(it)) throw new Error(`Unknown item: ${itemId}`);
   if (template) {
     const { slot: _s, count: _c, ...rest } = template;
     return { ...rest, slot, count: 1, itemId };
   }
-  const it = items[itemId];
   const base = { slot, itemId, count: Math.max(1, Math.min(count, it.maxStack || 1)) };
   if (it.maxStack > 1) return base;
   // O nível gravado no item é o que o jogo usa para escalar o efeito (as joias, por exemplo, têm
